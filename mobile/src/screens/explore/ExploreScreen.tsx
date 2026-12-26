@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../../navigation/types';
@@ -31,7 +31,12 @@ export function ExploreScreen() {
     apiError,
     isRefreshing,
     refreshAll,
+    availabilityError,
   } = useApp();
+
+  useFocusEffect(React.useCallback(() => {
+    void refreshAll();
+  }, [refreshAll]));
 
   const totalGuests = filters.adults + filters.children;
   const searchSummary = `${filters.where || 'Anywhere'} · ${filters.dateLabel || 'Any week'} · ${
@@ -102,6 +107,8 @@ export function ExploreScreen() {
         refreshing={isRefreshing}
         onRefresh={refreshAll}
         ListHeaderComponent={
+          <View>
+          {availabilityError && <Text style={styles.emptySubtitle}>Availability could not be refreshed. Confirm dates before booking.</Text>}
           <View style={styles.totalPriceCard}>
             <View style={{ flex: 1 }}>
               <Text style={styles.totalPriceTitle}>Display total price</Text>
@@ -111,6 +118,7 @@ export function ExploreScreen() {
               value={filters.displayTotalPrice}
               onValueChange={(next) => setFilters({ displayTotalPrice: next })}
             />
+          </View>
           </View>
         }
         renderItem={({ item }) => (

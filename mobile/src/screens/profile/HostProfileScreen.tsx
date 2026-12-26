@@ -5,7 +5,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../../navigation/types';
 import { api } from '../../services/api';
-import { HostProfile, ReviewItem } from '../../types/models';
+import { HostProfile, Listing, ReviewItem } from '../../types/models';
 import { Colors, Radii, Shadows } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HostProfile'>;
@@ -13,6 +13,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'HostProfile'>;
 export function HostProfileScreen({ navigation, route }: Props) {
   const [host, setHost] = useState<HostProfile | null>(null);
   const [hostReviews, setHostReviews] = useState<ReviewItem[]>([]);
+  const [hostListings, setHostListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -22,6 +23,7 @@ export function HostProfileScreen({ navigation, route }: Props) {
       .then((res) => {
         if (!active) return;
         setHost(res.host);
+        setHostListings(res.listings ?? []);
         setHostReviews(res.reviews ?? []);
       })
       .catch(() => {})
@@ -93,6 +95,17 @@ export function HostProfileScreen({ navigation, route }: Props) {
 
           <View style={styles.divider} />
 
+          <Text style={styles.sectionTitle}>Stays hosted by {host.name}</Text>
+          {hostListings.length ? hostListings.map((stay) => (
+            <Pressable key={stay.id} onPress={() => navigation.navigate('ListingDetail', { listingId: stay.id })} style={styles.infoRow}>
+              {stay.images[0] ? <Image source={{ uri: stay.images[0] }} style={styles.stayThumb} /> : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.reviewerName}>{stay.title}</Text>
+                <Text style={styles.reviewerDate}>{stay.location}</Text>
+              </View>
+            </Pressable>
+          )) : <Text style={{ color: Colors.muted }}>No live stays yet.</Text>}
+          <View style={styles.divider} />
           <Text style={styles.sectionTitle}>{host.name}&apos;s reviews</Text>
           {hostReviews.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
@@ -133,6 +146,7 @@ export function HostProfileScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  stayThumb: { width: 64, height: 52, borderRadius: 8 },
   safe: { flex: 1, backgroundColor: Colors.background },
   header: {
     paddingHorizontal: 20,

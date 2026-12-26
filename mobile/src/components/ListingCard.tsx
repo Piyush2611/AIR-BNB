@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useApp } from '../context/AppContext';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Listing } from '../types/models';
@@ -19,10 +20,9 @@ export function ListingCard({
   onPress,
   onToggleSave,
 }: Props) {
+  const { formatPrice } = useApp();
   const [imageIdx, setImageIdx] = useState(0);
-  const totalPrice =
-    listing.totalPrice ??
-    Math.round(listing.pricePerNight * listing.nightsDefault + listing.cleaningFee + listing.serviceFee);
+  const totalPrice = listing.pricePerNight * listing.nightsDefault + listing.cleaningFee + listing.serviceFee;
 
   const cyclePhoto = () => {
     setImageIdx((prev) => (prev + 1) % listing.images.length);
@@ -60,20 +60,21 @@ export function ListingCard({
       <View style={styles.meta}>
         <View style={styles.titleRow}>
           <Text style={styles.location} numberOfLines={1}>
-            {listing.location}
+            {listing.title}
           </Text>
           <View style={styles.ratingRow}>
             <Ionicons name="star" size={13} color={Colors.ink} />
             <Text style={styles.ratingText}>{listing.rating.toFixed(1)}</Text>
           </View>
         </View>
-        <Text style={styles.subtitle}>{listing.hostTypeLabel}</Text>
+        <Text style={styles.subtitle}>{listing.location} · {listing.placeType === 'room' ? 'Room' : 'Entire home'}</Text>
+        <Text style={styles.subtitle}>{listing.host ? `Hosted by ${listing.host.name}` : listing.hostTypeLabel}</Text>
         <Text style={styles.subtitle}>
           {listing.nightsDefault} nights · {listing.dateRangeLabel}
         </Text>
         <Text style={styles.priceLine}>
           <Text style={styles.priceBold}>
-            ${displayTotalPrice ? totalPrice.toLocaleString('en-US') : Math.round(listing.pricePerNight)}
+            {formatPrice(displayTotalPrice ? totalPrice : listing.pricePerNight, listing.country)}
           </Text>
           <Text style={styles.priceSuffix}>
             {displayTotalPrice ? ' total before taxes' : ' night'}

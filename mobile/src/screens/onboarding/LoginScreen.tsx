@@ -54,7 +54,7 @@ const SOCIAL_OPTIONS = [
   { id: 'facebook', label: 'Continue with Facebook', icon: 'logo-facebook' as const, color: '#1877F2' },
 ];
 
-export function LoginScreen({ navigation }: Props) {
+export function LoginScreen({ navigation, route }: Props) {
   const { updateUser } = useApp();
   const [selectedCountry, setSelectedCountry] = useState<CountryOption>(COUNTRIES[0]); // India (+91) default
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -87,18 +87,22 @@ export function LoginScreen({ navigation }: Props) {
     setSubmitting(true);
     try {
       updateUser({ countryCode: selectedCountry.dialCode, phoneNumber: digits });
-      await api.requestOtp(selectedCountry.dialCode, digits).catch(() => {});
+      await api.requestOtp(selectedCountry.dialCode, digits);
       navigation.navigate('OtpVerification', {
         countryCode: selectedCountry.dialCode,
         phoneNumber: digits,
+        listingId: route.params?.listingId,
       });
+    } catch {
+      setError('Could not request a code. Please try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const skipToExplore = () => {
-    navigation.replace('MainTabs');
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.replace('MainTabs');
   };
 
   return (

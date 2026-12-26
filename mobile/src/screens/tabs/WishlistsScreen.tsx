@@ -10,7 +10,7 @@ import { Colors, Radii } from '../../theme/tokens';
 
 export function WishlistsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { listings, wishlistIds, toggleWishlist } = useApp();
+  const { listings, wishlistIds, toggleWishlist, formatPrice } = useApp();
   const saved = listings.filter((item) => wishlistIds.includes(item.id));
 
   return (
@@ -34,10 +34,10 @@ export function WishlistsScreen() {
               </Pressable>
             </View>
             <Text style={styles.title} numberOfLines={1}>
-              {item.location}
+              {item.title}
             </Text>
             <Text style={styles.sub} numberOfLines={1}>
-              ${(item.totalPrice ?? Math.round(item.pricePerNight * item.nightsDefault)).toLocaleString('en-US')} total
+              {formatPrice(item.totalPrice ?? Math.round(item.pricePerNight * item.nightsDefault), item.country)} total
             </Text>
           </Pressable>
         )}

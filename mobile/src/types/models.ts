@@ -135,6 +135,8 @@ export interface BookingRecord {
   hostName: string;
   hostAvatar: string;
   hostBio: string;
+  checkInDate?: string;
+  checkOutDate?: string;
   checkInLabel: string;
   checkInTime: string;
   checkOutLabel: string;
@@ -177,6 +179,8 @@ export interface MessageThread {
 export interface SearchFilters {
   where: string;
   category: string;
+  checkInDate: string;
+  checkOutDate: string;
   checkInDay: number;
   checkOutDay: number;
   dateLabel: string;
@@ -189,6 +193,7 @@ export interface SearchFilters {
   minTotal: number;
   maxTotal: number;
   displayTotalPrice: boolean;
+  amenities?: string[];
 }
 
 export interface UserSession {

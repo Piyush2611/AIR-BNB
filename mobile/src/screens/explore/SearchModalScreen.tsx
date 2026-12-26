@@ -12,53 +12,50 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../../navigation/types';
-import { CalendarGrid } from '../../components/CalendarGrid';
+import { DateRangePicker } from '../../components/DateRangePicker';
+import { rangeLabel, nightsBetween, addDays } from '../../utils/tripDates';
 import { useApp } from '../../context/AppContext';
 import { Colors, Radii, Shadows } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SearchModal'>;
 type Step = 'where' | 'when' | 'who';
 
-const FLEX_CHIPS = ['Exact dates', '± 1 day', '± 2 days', '± 3 days'];
 
 export function SearchModalScreen({ navigation, route }: Props) {
-  const { regions, filters, setFilters, resetFilters } = useApp();
+  const { regions, filters, setFilters, resetFilters, listings, currencyCode, toUsd } = useApp();
   const [step, setStep] = useState<Step>(route.params?.initialStep ?? 'where');
   const [topTab, setTopTab] = useState<'stays' | 'experiences'>('stays');
-  const [whenTab, setWhenTab] = useState<'dates' | 'months' | 'flexible'>('dates');
-  const [flexChip, setFlexChip] = useState('Exact dates');
+  const [budget, setBudget] = useState('');
+  const [budgetError, setBudgetError] = useState('');
   const [whereDraft, setWhereDraft] = useState(filters.where);
+  const country = listings.find(l => whereDraft.trim() && (l.location + ' ' + l.country).toLowerCase().includes(whereDraft.trim().toLowerCase()))?.country ?? 'India';
   const [selectedRegion, setSelectedRegion] = useState('flexible');
-  const [startDay, setStartDay] = useState(filters.checkInDay);
-  const [endDay, setEndDay] = useState(filters.checkOutDay);
+  const [startDate, setStartDate] = useState(filters.checkInDate);
+  const [endDate, setEndDate] = useState(filters.checkOutDate);
   const [adults, setAdults] = useState(filters.adults);
   const [children, setChildren] = useState(filters.children);
   const [infants, setInfants] = useState(filters.infants);
   const [pets, setPets] = useState(filters.pets);
 
-  const handleSelectDay = (day: number) => {
-    if (startDay && endDay && startDay !== endDay) {
-      setStartDay(day);
-      setEndDay(day);
-    } else if (day < startDay) {
-      setStartDay(day);
-    } else {
-      setEndDay(day);
-    }
-  };
-
   const applySearch = () => {
-    const nights = Math.max(1, endDay - startDay);
+    const checkout = endDate || addDays(startDate, 1);
+    const terms = ['pool', 'wifi', 'kitchen', 'parking', 'pets', 'bath'];
+    const amenities = terms.filter(term => new RegExp('\\b' + term + '\\b', 'i').test(whereDraft));
+    let destination = whereDraft;
+    for (const term of amenities) destination = destination.replace(new RegExp('\\b' + term + '\\b', 'gi'), ' ');
+    destination = destination.replace(/\b(with|in|a|an)\b/gi, ' ').trim().replace(/\s+/g, ' ');
+    const budgetUsd = budget ? toUsd(Number(budget), country) : null;
+    if (budget && (budgetUsd === null || !Number.isFinite(budgetUsd) || budgetUsd <= 0)) {
+      setStep('where');
+      setBudgetError('Enter a valid budget when the currency rate is available.');
+      return;
+    }
     setFilters({
-      where: whereDraft,
-      checkInDay: startDay,
-      checkOutDay: endDay > startDay ? endDay : startDay + 1,
-      nights,
-      dateLabel: `${startDay}–${endDay > startDay ? endDay : startDay + 1} Apr`,
-      adults,
-      children,
-      infants,
-      pets,
+      where: amenities.length ? destination : whereDraft, amenities,
+      minTotal: 0, maxTotal: budgetUsd !== null && budgetUsd > 0 ? budgetUsd : 50000, checkInDate: startDate, checkOutDate: checkout,
+      nights: nightsBetween(startDate, checkout), dateLabel: rangeLabel(startDate, checkout),
+      checkInDay: Number(startDate.slice(-2)), checkOutDay: Number(checkout.slice(-2)),
+      adults: Math.max(1, adults), children, infants, pets,
     });
     navigation.goBack();
   };
@@ -132,6 +129,10 @@ export function SearchModalScreen({ navigation, route }: Props) {
                 style={styles.searchInput}
               />
             </View>
+            <Text style={[styles.cardHeading, { marginTop: 16 }]}>Trip budget ({currencyCode(country)})</Text>
+            <TextInput value={budget} onChangeText={v => { setBudget(v.replace(/[^0-9.]/g, '')); setBudgetError(''); }}
+              keyboardType="decimal-pad" placeholder="Optional total for your stay" style={styles.searchInput} />
+            {budgetError ? <Text style={{ color: '#C13515' }}>{budgetError}</Text> : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.regionRow}>
               {regions.map((region) => {
                 const active = selectedRegion === region.id;
@@ -167,42 +168,15 @@ export function SearchModalScreen({ navigation, route }: Props) {
         {step === 'when' ? (
           <View style={[styles.expandedCard, Shadows.card]}>
             <Text style={styles.cardHeading}>When&apos;s your trip?</Text>
-            <View style={styles.segmentTrack}>
-              {(['dates', 'months', 'flexible'] as const).map((tab) => (
-                <Pressable
-                  key={tab}
-                  onPress={() => setWhenTab(tab)}
-                  style={[styles.segmentBtn, whenTab === tab && styles.segmentBtnActive]}
-                >
-                  <Text style={styles.segmentText}>
-                    {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <CalendarGrid startDay={startDay} endDay={endDay} onSelectDay={handleSelectDay} />
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {FLEX_CHIPS.map((chip) => {
-                const active = flexChip === chip;
-                return (
-                  <Pressable
-                    key={chip}
-                    onPress={() => setFlexChip(chip)}
-                    style={[styles.flexChip, active && styles.flexChipActive]}
-                  >
-                    <Text style={[styles.flexChipText, active && { fontWeight: '600' }]}>{chip}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <DateRangePicker start={startDate} end={endDate} onChange={(start, end) => {
+              setStartDate(start); setEndDate(end);
+            }} />
           </View>
         ) : (
           <Pressable onPress={() => setStep('when')} style={[styles.collapsedPill, Shadows.pill]}>
             <Text style={styles.collapsedLabel}>When</Text>
             <Text style={styles.collapsedValue}>
-              {startDay && endDay ? `${startDay}–${endDay} Apr` : 'Any week'}
+              {rangeLabel(startDate, endDate || addDays(startDate, 1))}
             </Text>
           </Pressable>
         )}
@@ -245,6 +219,7 @@ export function SearchModalScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => {
                 setWhereDraft('');
+                setBudget('');
                 setAdults(0);
                 setChildren(0);
                 setInfants(0);

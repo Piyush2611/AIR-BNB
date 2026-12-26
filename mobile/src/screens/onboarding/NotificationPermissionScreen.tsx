@@ -12,14 +12,20 @@ import { Colors } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NotificationPermission'>;
 
-export function NotificationPermissionScreen({ navigation }: Props) {
+export function NotificationPermissionScreen({ navigation, route }: Props) {
   const { updateUser } = useApp();
   const [dealsEnabled, setDealsEnabled] = useState(false);
 
   const finish = (notificationsEnabled: boolean) => {
     updateUser({ notificationsEnabled, marketingDealsEnabled: dealsEnabled });
     api.updateNotifications(notificationsEnabled, dealsEnabled).catch(() => {});
-    navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
+    const listingId = route.params?.listingId;
+    if (listingId) {
+      navigation.reset({ index: 2, routes: [
+        { name: 'MainTabs' }, { name: 'ListingDetail', params: { listingId } },
+        { name: 'RequestToBook', params: { listingId } },
+      ] });
+    } else navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] });
   };
 
   return (

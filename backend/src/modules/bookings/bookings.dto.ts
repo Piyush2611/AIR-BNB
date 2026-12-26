@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class QuoteBookingDto {
@@ -17,6 +17,12 @@ export class QuoteBookingDto {
 }
 
 export class CreateBookingDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  checkInDate: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  checkOutDate: string;
+
   @IsString()
   listingId: string;
 

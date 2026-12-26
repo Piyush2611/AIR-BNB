@@ -212,6 +212,18 @@ export class UpdateBookingStatusDto {
 
 export class UpdateHostDto {
   @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  fullName?: string;
+
+  @IsOptional()
+  @IsString()
+  avatar?: string;
+
+  @IsOptional()
   @IsBoolean()
   isSuperhost?: boolean;
 
@@ -222,6 +234,23 @@ export class UpdateHostDto {
   @IsOptional()
   @IsString()
   bio?: string;
+}
+
+export class CreateHostDto {
+  @IsString()
+  name: string;
+
+  @IsString()
+  fullName: string;
+
+  @IsString()
+  avatar: string;
+
+  @IsString()
+  livesIn: string;
+
+  @IsString()
+  bio: string;
 }
 
 export class CreateCategoryDto {

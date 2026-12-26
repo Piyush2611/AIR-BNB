@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
+import { HostCalendar } from '@/components/HostCalendar';
 import { AdminShell } from '@/components/AdminShell';
 import { adminFetch } from '@/lib/api';
 
@@ -59,6 +60,7 @@ export default function BookingsPage() {
         </select>
       </div>
 
+      <HostCalendar refreshKey={bookings} />
       <div className="card">
         <div className="tableWrap">
           <table className="table">

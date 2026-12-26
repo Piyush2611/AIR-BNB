@@ -29,7 +29,7 @@ export const API_BASE_URL = resolveDefaultBaseUrl();
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), path === '/currency' ? 10000 : 5000);
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
@@ -49,6 +49,9 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getAvailability: (start: string, end: string) => requestJson<{ unavailableListingIds: string[] }>(
+    `/bookings/availability?checkInDate=${start}&checkOutDate=${end}`),
+  getRates: () => requestJson<{ rates: Record<string, number>; updatedAt: string | null }>('/currency'),
   getCategories: () =>
     requestJson<{ categories: { id: string; label: string; icon: string }[] }>('/listings/categories'),
 
@@ -107,6 +110,8 @@ export const api = {
 
   createBooking: (payload: {
     listingId: string;
+    checkInDate: string;
+    checkOutDate: string;
     checkInLabel: string;
     checkOutLabel: string;
     dateRangeLabel: string;

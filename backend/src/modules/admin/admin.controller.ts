@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -13,13 +14,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { randomUUID } from 'crypto';
+import { overlaps } from '../bookings/booking-dates';
 import { DataStoreService } from '../../data/data-store.service';
 import { PrismaService } from '../../infra/prisma.service';
 import { CacheService } from '../../infra/cache.service';
-import { Listing } from '../../common/types';
+import { HostProfile, Listing } from '../../common/types';
 import {
   AdminLoginDto,
   CreateCategoryDto,
+  CreateHostDto,
   CreateListingDto,
   UpdateBookingStatusDto,
   UpdateHostDto,
@@ -337,14 +340,34 @@ export class AdminController {
     @Body() dto: UpdateBookingStatusDto,
   ) {
     if (this.prisma.isConnected) {
-      const booking = await this.prisma.booking.update({
-        where: { id },
-        data: { status: dto.status },
+      const booking = await this.prisma.$transaction(async tx => {
+        const current = await tx.booking.findUnique({ where: { id } });
+        if (!current) throw new NotFoundException('Booking not found');
+        if (dto.status !== 'cancelled' && /^\d{4}-\d{2}-\d{2}$/.test(current.checkInLabel)) {
+          const conflict = await tx.booking.findFirst({ where: {
+            id: { not: id }, listingId: current.listingId,
+            status: { in: ['confirmed', 'pending_host_approval'] },
+            checkInLabel: { lt: current.checkOutLabel, startsWith: '2' },
+            checkOutLabel: { gt: current.checkInLabel, startsWith: '2' },
+          } });
+          if (conflict) throw new ConflictException('These dates overlap another booking');
+        }
+        return tx.booking.update({ where: { id }, data: { status: dto.status } });
+      }, { isolationLevel: 'Serializable' }).catch(error => {
+        if (error?.code === 'P2034') throw new ConflictException('Booking changed. Please retry.');
+        throw error;
       });
       return { booking };
     }
     const booking = this.store.bookings.find((b) => b.id === id);
     if (!booking) throw new NotFoundException('Booking not found');
+    const start = booking.checkInDate ?? booking.checkInLabel;
+    const end = booking.checkOutDate ?? booking.checkOutLabel;
+    if (dto.status !== 'cancelled' && /^\d{4}-\d{2}-\d{2}$/.test(start) &&
+      this.store.bookings.some(b => b.id !== id && b.listingId === booking.listingId &&
+        b.status !== 'cancelled' && overlaps(b, start, end))) {
+      throw new ConflictException('These dates overlap another booking');
+    }
     booking.status = dto.status;
     return { booking };
   }
@@ -370,6 +393,25 @@ export class AdminController {
       _count: { listings: this.store.listings.filter((l) => l.hostId === h.id).length },
     }));
     return { hosts, guests: [this.store.user] };
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(AdminGuard)
+  @Post('hosts')
+  async createHost(@Body() dto: CreateHostDto) {
+    const year = new Date().getFullYear();
+    const host: HostProfile = {
+      ...dto, id: randomUUID(), isSuperhost: false, joinedYear: year,
+      yearsHosting: 0, reviewCount: 0, rating: 5, confirmedInfo: [],
+      responseNote: '',
+    };
+    if (this.prisma.isConnected) {
+      const created = await this.prisma.host.create({ data: host });
+      return { host: created };
+    }
+    this.store.hosts.push(host);
+    await this.cache.delByPrefix('listings:');
+    return { host };
   }
 
   @ApiBearerAuth()

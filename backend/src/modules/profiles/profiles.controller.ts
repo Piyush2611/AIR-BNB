@@ -36,11 +36,11 @@ export class ProfilesController {
     if (!host) throw new NotFoundException('Host profile not found');
 
     const reviews = this.store.reviews.filter((r) => r.hostId === hostId);
-    const listings = this.store.listings.filter((l) => l.hostId === hostId);
+    const listings = this.store.listings.filter((l) => l.hostId === hostId && l.isActive !== false);
 
     return {
       host,
-      reviews: reviews.length > 0 ? reviews : this.store.reviews.slice(0, 3),
+      reviews,
       listings,
     };
   }

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { adminFetch } from '@/lib/api';
+import { useLocalCurrency } from '@/lib/useLocalCurrency';
 
 interface StayItem {
   id: string;
@@ -62,6 +63,8 @@ const EMPTY_FORM = {
 };
 
 export default function StaysPage() {
+  const { formatPrice, currency, rate, hasRate } = useLocalCurrency();
+  const [localPrice, setLocalPrice] = useState<string | null>(null);
   const [items, setItems] = useState<StayItem[]>([]);
   const [hosts, setHosts] = useState<HostOption[]>([]);
   const [categories, setCategories] = useState<CatOption[]>([]);
@@ -91,12 +94,14 @@ export default function StaysPage() {
   }, [load]);
 
   const openCreate = () => {
+    setLocalPrice(null);
     setEditingId(null);
     setForm({ ...EMPTY_FORM, hostId: hosts[0]?.id ?? 'host-jan' });
     setModalOpen(true);
   };
 
   const openEdit = (stay: StayItem) => {
+    setLocalPrice(null);
     setEditingId(stay.id);
     setForm({
       title: stay.title,
@@ -184,7 +189,7 @@ export default function StaysPage() {
       <div className="pageHeader">
         <div>
           <h1 className="pageTitle">Stays & Hotels</h1>
-          <p className="pageSub">Every edit automatically invalidates Redis cache for the mobile app.</p>
+          <p className="pageSub">Prices display in the stay's local currency when rates are available. Rates by <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">ExchangeRate-API</a>.</p>
         </div>
         <button className="btn btnBrand" onClick={openCreate}>
           <Plus size={16} /> Add Stay
@@ -241,7 +246,7 @@ export default function StaysPage() {
                   </td>
                   <td>{stay.location}</td>
                   <td>{stay.host?.name ?? stay.hostId}</td>
-                  <td style={{ fontWeight: 600 }}>${stay.pricePerNight}</td>
+                  <td style={{ fontWeight: 600 }}>{formatPrice(stay.pricePerNight, stay.country)}</td>
                   <td>
                     {stay.maxGuests}g · {stay.bedrooms}br
                   </td>
@@ -333,7 +338,7 @@ export default function StaysPage() {
                 <input
                   className="input"
                   value={form.country}
-                  onChange={(e) => setForm({ ...form, country: e.target.value })}
+                  onChange={(e) => { setLocalPrice(null); setForm({ ...form, country: e.target.value }); }}
                   required
                 />
               </div>
@@ -383,17 +388,30 @@ export default function StaysPage() {
               </div>
 
               <div className="formGroup">
-                <label className="label">Price per night (USD)</label>
+                <label className="label">Price per night (USD base)</label>
                 <input
                   className="input"
                   type="number"
                   min={1}
+                  step="any"
                   value={form.pricePerNight}
-                  onChange={(e) => setForm({ ...form, pricePerNight: Number(e.target.value) })}
+                  onChange={(e) => { setLocalPrice(null); setForm({ ...form, pricePerNight: Number(e.target.value) }); }}
                   required
                 />
               </div>
 
+              {hasRate(form.country) && currency(form.country) !== 'USD' && (
+                <div className="formGroup formGroupFull">
+                  <label className="label">Local price per night ({currency(form.country)})</label>
+                  <input className="input" type="number" min={0.01} step="any"
+                    value={localPrice ?? (form.pricePerNight * rate(form.country)).toFixed(2)}
+                    onChange={e => {
+                      setLocalPrice(e.target.value);
+                      const value = Number(e.target.value);
+                      if (value > 0) setForm({ ...form, pricePerNight: Number((value / rate(form.country)).toFixed(6)) });
+                    }} />
+                </div>
+              )}
               <div className="formGroup">
                 <label className="label">Max guests</label>
                 <input

@@ -46,5 +46,9 @@ npm start
 ```
 Pull down to refresh on Explore or Trips to pull live updates made in the Admin Panel.
 
+## Team workflow
+
+See [Team playbook](docs/TEAM_PLAYBOOK.md) for current flows, ownership and launch gaps.
+
 ## Reference Screens
 See [`docs/AIRBNB_SCREENS.md`](./docs/AIRBNB_SCREENS.md) for the complete 31-screen mapping.

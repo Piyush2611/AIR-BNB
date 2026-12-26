@@ -10,7 +10,7 @@ import { Colors, Radii, Shadows } from '../../theme/tokens';
 type Props = NativeStackScreenProps<RootStackParamList, 'ReservationDetails'>;
 
 export function ReservationDetailsScreen({ navigation, route }: Props) {
-  const { bookings } = useApp();
+  const { bookings, listings, formatPrice } = useApp();
   const booking = bookings.find((b) => b.id === route.params.bookingId) ?? bookings[0];
 
   return (
@@ -152,7 +152,7 @@ export function ReservationDetailsScreen({ navigation, route }: Props) {
           <View style={styles.detailBlock}>
             <Text style={styles.actionTitle}>Total cost</Text>
             <Text style={styles.actionSub}>
-              ${booking.totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
+              {formatPrice(booking.totalUsd, listings.find(l => l.id === booking.listingId)?.country ?? 'United States', true)}
             </Text>
           </View>
           <View style={styles.hairline} />

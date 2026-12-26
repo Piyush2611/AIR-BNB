@@ -4,42 +4,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../../navigation/types';
-import { CalendarGrid } from '../../components/CalendarGrid';
+import { DateRangePicker } from '../../components/DateRangePicker';
+import { addDays, nightsBetween, rangeLabel } from '../../utils/tripDates';
 import { useApp } from '../../context/AppContext';
 import { Colors, Radii } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BookingCalendarModal'>;
 
 export function BookingCalendarModalScreen({ navigation, route }: Props) {
-  const { listings, filters, setFilters } = useApp();
+  const { listings, filters, setFilters, formatPrice } = useApp();
   const listing = listings.find((l) => l.id === route.params.listingId) ?? listings[0];
-  const [startDay, setStartDay] = useState(filters.checkInDay);
-  const [endDay, setEndDay] = useState(filters.checkOutDay);
-
-  const nights = Math.max(1, endDay - startDay);
-  const total = Math.round(listing.pricePerNight * nights);
-
-  const handleSelectDay = (day: number) => {
-    if (startDay !== endDay) {
-      setStartDay(day);
-      setEndDay(day);
-    } else if (day < startDay) {
-      setStartDay(day);
-    } else {
-      setEndDay(day);
-    }
-  };
-
+  const [start, setStart] = useState(filters.checkInDate);
+  const [end, setEnd] = useState(filters.checkOutDate);
+  const checkout = end || addDays(start, 1);
+  const nights = nightsBetween(start, checkout);
+  const total = listing ? listing.pricePerNight * nights + listing.cleaningFee + listing.serviceFee : 0;
   const handleSave = () => {
-    const finalEnd = endDay > startDay ? endDay : startDay + 1;
-    setFilters({
-      checkInDay: startDay,
-      checkOutDay: finalEnd,
-      nights: finalEnd - startDay,
-      dateLabel: `${startDay}–${finalEnd} Apr`,
-    });
+    setFilters({ checkInDate: start, checkOutDate: checkout, nights,
+      checkInDay: Number(start.slice(-2)), checkOutDay: Number(checkout.slice(-2)),
+      dateLabel: rangeLabel(start, checkout) });
     navigation.goBack();
   };
+  if (!listing) return <SafeAreaView style={styles.safe}><Text>Stay unavailable</Text></SafeAreaView>;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -49,28 +35,28 @@ export function BookingCalendarModalScreen({ navigation, route }: Props) {
         </Pressable>
         <Pressable
           onPress={() => {
-            setStartDay(6);
-            setEndDay(11);
+            const tomorrow = addDays(new Date().toISOString().slice(0, 10), 1);
+            setStart(tomorrow); setEnd(addDays(tomorrow, 5));
           }}
         >
-          <Text style={styles.clearLink}>Clear dates</Text>
+          <Text style={styles.clearLink}>Reset dates</Text>
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.nightsTitle}>{nights} nights</Text>
         <Text style={styles.dateSubtitle}>
-          Sat, {startDay} Apr - Thu, {endDay > startDay ? endDay : startDay + 1} Apr
+          {rangeLabel(start, checkout)}
         </Text>
 
         <View style={{ marginTop: 24 }}>
-          <CalendarGrid startDay={startDay} endDay={endDay} onSelectDay={handleSelectDay} />
+          <DateRangePicker start={start} end={end} onChange={(a, b) => { setStart(a); setEnd(b); }} />
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
         <View>
-          <Text style={styles.footerPrice}>${total.toLocaleString('en-US')}</Text>
+          <Text style={styles.footerPrice}>{formatPrice(total, listing.country)}</Text>
           <Text style={styles.footerRating}>★ {listing.rating.toFixed(1)}</Text>
           <Text style={styles.footerSub}>Total before taxes</Text>
         </View>

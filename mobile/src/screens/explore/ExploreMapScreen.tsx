@@ -10,7 +10,7 @@ import { Colors, Radii, Shadows } from '../../theme/tokens';
 type Props = NativeStackScreenProps<RootStackParamList, 'ExploreMap'>;
 
 export function ExploreMapScreen({ navigation }: Props) {
-  const { categories, filteredListings: listings, filters, setFilters } = useApp();
+  const { categories, filteredListings: listings, filters, setFilters, formatPrice } = useApp();
   const [selectedId, setSelectedId] = useState<string>(listings[0]?.id ?? '');
 
   const selected = listings.find((l) => l.id === selectedId) ?? listings[0];
@@ -90,7 +90,7 @@ export function ExploreMapScreen({ navigation }: Props) {
               ]}
             >
               <Text style={[styles.pricePinText, isSelected && styles.pricePinTextSelected]}>
-                ${total.toLocaleString('en-US')}
+                {formatPrice(total, item.country)}
               </Text>
             </Pressable>
           );
@@ -128,7 +128,7 @@ export function ExploreMapScreen({ navigation }: Props) {
                 {selected.nightsDefault} nights · {selected.dateRangeLabel}
               </Text>
               <Text style={styles.previewPrice}>
-                ${(selected.totalPrice ?? Math.round(selected.pricePerNight * selected.nightsDefault)).toLocaleString('en-US')}{' '}
+                {formatPrice(selected.totalPrice ?? Math.round(selected.pricePerNight * selected.nightsDefault), selected.country)}{' '}
                 <Text style={{ fontWeight: '400' }}>total before taxes</Text>
               </Text>
             </View>

@@ -15,6 +15,7 @@ interface HostRow {
   reviewCount: number;
   rating: number;
   livesIn: string;
+  bio: string;
   _count?: { listings: number };
 }
 
@@ -29,6 +30,9 @@ interface GuestRow {
 
 export default function UsersPage() {
   const [hosts, setHosts] = useState<HostRow[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState<{ name: string; fullName: string; avatar: string; livesIn: string; bio: string } | null>(null);
+  const [error, setError] = useState('');
   const [guests, setGuests] = useState<GuestRow[]>([]);
 
   const load = useCallback(async () => {
@@ -40,6 +44,25 @@ export default function UsersPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const openHost = (host?: HostRow) => {
+    setEditing(host?.id ?? null);
+    setForm(host ? { name: host.name, fullName: host.fullName, avatar: host.avatar, livesIn: host.livesIn, bio: host.bio } :
+      { name: '', fullName: '', avatar: '', livesIn: '', bio: '' });
+    setError('');
+  };
+
+  const saveHost = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form) return;
+    try {
+      await adminFetch(editing ? `/admin/hosts/${editing}` : '/admin/hosts', {
+        method: editing ? 'PATCH' : 'POST', body: JSON.stringify(form),
+      });
+      setForm(null);
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save host'); }
+  };
 
   const toggleSuperhost = async (host: HostRow) => {
     await adminFetch(`/admin/hosts/${host.id}`, {
@@ -54,8 +77,9 @@ export default function UsersPage() {
       <div className="pageHeader">
         <div>
           <h1 className="pageTitle">Hosts & Users</h1>
-          <p className="pageSub">Manage Superhost badges and inspect registered travellers.</p>
+          <p className="pageSub">Manage host profiles and Superhost badges.</p>
         </div>
+        <button className="btn btnBrand" onClick={() => openHost()}>Add host</button>
       </div>
 
       <div className="card" style={{ marginBottom: 20 }}>
@@ -70,6 +94,7 @@ export default function UsersPage() {
                 <th>Rating</th>
                 <th>Reviews</th>
                 <th>Superhost</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -103,6 +128,7 @@ export default function UsersPage() {
                       <Award size={12} /> {h.isSuperhost ? 'Superhost' : 'Standard'}
                     </button>
                   </td>
+                  <td><button className="btn btnOutline btnSm" onClick={() => openHost(h)}>Edit</button></td>
                 </tr>
               ))}
             </tbody>
@@ -141,6 +167,23 @@ export default function UsersPage() {
           </table>
         </div>
       </div>
+      {form && (
+        <div className="modalBackdrop"><div className="modal">
+          <h2>{editing ? 'Edit host' : 'Add host'}</h2>
+          <form className="formGrid" onSubmit={saveHost}>
+            {(['name', 'fullName', 'avatar', 'livesIn', 'bio'] as const).map(field => (
+              <label key={field} className="formGroup formGroupFull">
+                <span className="label">{{ name: 'Display name', fullName: 'Full name', avatar: 'Avatar URL', livesIn: 'Lives in', bio: 'Bio' }[field]}</span>
+                <input className="input" required={field !== 'avatar' && field !== 'bio'} value={form[field]}
+                  onChange={e => setForm({ ...form, [field]: e.target.value })} />
+              </label>
+            ))}
+            {error && <p>{error}</p>}
+            <button type="button" className="btn btnOutline" onClick={() => setForm(null)}>Cancel</button>
+            <button type="submit" className="btn btnBrand">Save host</button>
+          </form>
+        </div></div>
+      )}
     </AdminShell>
   );
 }

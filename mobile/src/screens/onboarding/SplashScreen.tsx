@@ -35,7 +35,7 @@ export function SplashScreen({ navigation }: Props) {
     ]).start();
 
     const timer = setTimeout(() => {
-      navigation.replace('Login');
+      navigation.replace('MainTabs');
     }, SPLASH_DURATION_MS);
 
     return () => clearTimeout(timer);
@@ -48,7 +48,7 @@ export function SplashScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Pressable onPress={() => navigation.replace('Login')} style={styles.skipBtn} hitSlop={10}>
+      <Pressable onPress={() => navigation.replace('MainTabs')} style={styles.skipBtn} hitSlop={10}>
         <Text style={styles.skipText}>Skip</Text>
       </Pressable>
 

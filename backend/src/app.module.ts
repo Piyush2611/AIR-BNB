@@ -9,6 +9,7 @@ import { WishlistsModule } from './modules/wishlists/wishlists.module';
 import { ProfilesModule } from './modules/profiles/profiles.module';
 import { MessagesModule } from './modules/messages/messages.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { CurrencyController } from './currency.controller';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -24,6 +25,6 @@ import { HealthController } from './health.controller';
     MessagesModule,
     AdminModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, CurrencyController],
 })
 export class AppModule {}

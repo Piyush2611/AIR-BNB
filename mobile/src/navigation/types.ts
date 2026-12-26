@@ -8,9 +8,9 @@ export type MainTabParamList = {
 
 export type RootStackParamList = {
   Splash: undefined;
-  Login: undefined;
-  OtpVerification: { countryCode: string; phoneNumber: string };
-  NotificationPermission: undefined;
+  Login: { listingId?: string } | undefined;
+  OtpVerification: { countryCode: string; phoneNumber: string; listingId?: string };
+  NotificationPermission: { listingId?: string } | undefined;
   MainTabs: undefined;
   ExploreMap: undefined;
   SearchModal: { initialStep?: 'where' | 'when' | 'who' } | undefined;

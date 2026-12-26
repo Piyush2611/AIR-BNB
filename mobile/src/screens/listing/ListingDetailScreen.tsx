@@ -20,8 +20,8 @@ const { width } = Dimensions.get('window');
 
 export function ListingDetailScreen({ navigation, route }: Props) {
   const { listingId } = route.params;
-  const { listings, reviews, wishlistIds, toggleWishlist, getHostById, loadListingReviews, filters } = useApp();
-  const listing = listings.find((l) => l.id === listingId) ?? listings[0];
+  const { listings, reviews, wishlistIds, toggleWishlist, getHostById, loadListingReviews, filters, formatPrice, user } = useApp();
+  const listing = listings.find((l) => l.id === listingId);
   const host = listing ? (listing.host ?? getHostById(listing.hostId)) : null;
   const shownReviews = reviews.filter((r) => r.listingId === listing?.id);
   const isSaved = listing ? wishlistIds.includes(listing.id) : false;
@@ -44,9 +44,7 @@ export function ListingDetailScreen({ navigation, route }: Props) {
     );
   }
 
-  const totalPrice =
-    listing.totalPrice ??
-    Math.round(listing.pricePerNight * filters.nights + listing.cleaningFee + listing.serviceFee);
+  const totalPrice = listing.pricePerNight * filters.nights + listing.cleaningFee + listing.serviceFee;
 
   return (
     <View style={styles.root}>
@@ -309,14 +307,17 @@ export function ListingDetailScreen({ navigation, route }: Props) {
       {/* Sticky Bottom Booking Bar */}
       <SafeAreaView edges={['bottom']} style={[styles.stickyBar, Shadows.card]}>
         <View>
-          <Text style={styles.barPrice}>${totalPrice.toLocaleString('en-US')}</Text>
+          <Text style={styles.barPrice}>{formatPrice(totalPrice, listing.country)}</Text>
           <Text style={styles.barSub}>Total before taxes</Text>
           <Pressable onPress={() => navigation.navigate('BookingCalendarModal', { listingId: listing.id })}>
             <Text style={styles.barDateLink}>{filters.dateLabel}</Text>
           </Pressable>
         </View>
         <Pressable
-          onPress={() => navigation.navigate('RequestToBook', { listingId: listing.id })}
+          onPress={() => {
+            if (user.verified) navigation.navigate('RequestToBook', { listingId: listing.id });
+            else navigation.navigate('Login', { listingId: listing.id });
+          }}
           style={styles.reserveBtn}
         >
           <Text style={styles.reserveBtnText}>Reserve</Text>

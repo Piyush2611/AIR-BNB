@@ -1,4 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, isoDay, dateLabel } from '../utils/tripDates';
+import { currencyForCountry, formatLocalPrice } from '../utils/localCurrency';
+import { AppState } from 'react-native';
 import { api, API_BASE_URL } from '../services/api';
 import {
   BookingRecord,
@@ -12,12 +15,16 @@ import {
   UserSession,
 } from '../types/models';
 
+const initialCheckIn = addDays(isoDay(new Date()), 1);
+const initialCheckOut = addDays(initialCheckIn, 5);
 const DEFAULT_FILTERS: SearchFilters = {
+  checkInDate: initialCheckIn,
+  checkOutDate: initialCheckOut,
   where: '',
   category: 'omg',
   checkInDay: 6,
   checkOutDay: 11,
-  dateLabel: '6–11 Apr',
+  dateLabel: dateLabel(initialCheckIn) + ' – ' + dateLabel(initialCheckOut),
   nights: 5,
   adults: 1,
   children: 0,
@@ -43,6 +50,10 @@ const EMPTY_USER: UserSession = {
 };
 
 interface AppContextValue {
+  currencyCode: (country: string) => string;
+  toUsd: (amount: number, country: string) => number | null;
+  availabilityError: boolean;
+  formatPrice: (usd: number, country: string, decimals?: boolean) => string;
   user: UserSession;
   categories: CategoryItem[];
   regions: SearchRegion[];
@@ -76,6 +87,30 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [rates, setRates] = useState<Record<string, number>>({ USD: 1 });
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      let delay = 60 * 1000;
+      try {
+        const result = await api.getRates();
+        if (!active) return;
+        setRates(result.rates);
+        if (result.updatedAt) delay = 60 * 60 * 1000;
+      } catch { /* retry when the rate service is available */ }
+      if (active) timer = setTimeout(() => { void load(); }, delay);
+    };
+    void load();
+    return () => { active = false; clearTimeout(timer); };
+  }, []);
+  const formatPrice = useCallback((usd: number, country: string, decimals = false) =>
+    formatLocalPrice(usd, country, rates, decimals), [rates]);
+  const currencyCode = useCallback((country: string) => currencyForCountry(country), []);
+  const toUsd = useCallback((amount: number, country: string) => {
+    const rate = rates[currencyForCountry(country)];
+    return rate ? amount / rate : null;
+  }, [rates]);
   const [user, setUser] = useState<UserSession>(EMPTY_USER);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [regions, setRegions] = useState<SearchRegion[]>([]);
@@ -113,7 +148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setThreads(threadsRes.threads ?? []);
       setWishlistIds((listingsRes.items ?? []).filter((item) => item.isSaved).map((item) => item.id));
       if (meRes?.user) {
-        setUser(meRes.user);
+        setUser(previous => ({ ...meRes.user, verified: previous.verified }));
       }
       setIsApiOnline(true);
       setApiError(null);
@@ -129,6 +164,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshAll();
+    });
+    return () => subscription.remove();
+  }, [refreshAll]);
+
+  const listingSyncInFlight = useRef(false);
+  const lastFeed = useRef('');
+  useEffect(() => {
+    const syncListings = async () => {
+      if (AppState.currentState !== 'active' || listingSyncInFlight.current) return;
+      listingSyncInFlight.current = true;
+      try {
+        const result = await api.getListings();
+        const items = result.items ?? [];
+        const fingerprint = JSON.stringify(items);
+        if (lastFeed.current !== fingerprint) {
+          lastFeed.current = fingerprint;
+          setListings(items);
+        }
+        setIsApiOnline(true);
+        setApiError(null);
+      } catch {
+        // Keep the last successful feed while the connection recovers.
+      } finally {
+        listingSyncInFlight.current = false;
+      }
+    };
+    const timer = setInterval(() => { void syncListings(); }, 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   const hosts = useMemo<HostProfile[]>(() => {
     const map = new Map<string, HostProfile>();
@@ -178,10 +246,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const createBooking = useCallback(
     async ({ listing, messageToHost }: { listing: Listing; messageToHost: string }) => {
       const guests = Math.max(1, filters.adults + filters.children);
-      const checkInLabel = `Sat, ${filters.checkInDay} Apr`;
-      const checkOutLabel = `Thu, ${filters.checkOutDay} Apr`;
+      const checkInLabel = dateLabel(filters.checkInDate);
+      const checkOutLabel = dateLabel(filters.checkOutDate);
       const res = await api.createBooking({
         listingId: listing.id,
+        checkInDate: filters.checkInDate,
+        checkOutDate: filters.checkOutDate,
         checkInLabel,
         checkOutLabel,
         dateRangeLabel: filters.dateLabel,
@@ -200,9 +270,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setThreads((prev) => prev.map((t) => (t.id === threadId ? res.thread : t)));
   }, []);
 
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [availabilityError, setAvailabilityError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = () => { void api.getAvailability(filters.checkInDate, filters.checkOutDate)
+      .then(result => { if (active) { setUnavailable(result.unavailableListingIds); setAvailabilityError(false); } })
+      .catch(() => { if (active) setAvailabilityError(true); }); };
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [filters.checkInDate, filters.checkOutDate]);
+
   const filteredListings = useMemo(() => {
     const guests = Math.max(1, filters.adults + filters.children);
+    const preferred = new Set(listings.filter(l => wishlistIds.includes(l.id)).map(l => l.category));
     return listings.filter((item) => {
+      if (unavailable.includes(item.id)) return false;
+      if (filters.amenities?.some(term => !item.amenities.some(a => a.available && a.label.toLowerCase().includes(term)))) return false;
       if (filters.category && filters.category !== 'omg' && item.category !== filters.category) {
         return false;
       }
@@ -216,11 +301,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const total = item.totalPrice ?? Math.round(item.pricePerNight * item.nightsDefault);
       if (total < filters.minTotal || total > filters.maxTotal) return false;
       return true;
+    }).sort((a, b) => {
+      const score = (l: Listing) => (l.rating * l.reviewCount + 4.5 * 10) / (l.reviewCount + 10);
+      return (score(b) + (preferred.has(b.category) ? .1 : 0)) -
+        (score(a) + (preferred.has(a.category) ? .1 : 0));
     });
-  }, [listings, filters]);
+  }, [listings, filters, unavailable, wishlistIds]);
 
   const value = useMemo<AppContextValue>(
     () => ({
+      currencyCode,
+      toUsd,
+      availabilityError,
+      formatPrice,
       user,
       categories,
       regions,
@@ -248,6 +341,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       loadListingReviews,
     }),
     [
+      currencyCode,
+      toUsd,
+      availabilityError,
+      formatPrice,
       user,
       categories,
       regions,

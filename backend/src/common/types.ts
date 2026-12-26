@@ -132,6 +132,8 @@ export interface BookingRecord {
   hostName: string;
   hostAvatar: string;
   hostBio: string;
+  checkInDate?: string;
+  checkOutDate?: string;
   checkInLabel: string;
   checkInTime: string;
   checkOutLabel: string;

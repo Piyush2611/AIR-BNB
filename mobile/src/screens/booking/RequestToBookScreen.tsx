@@ -3,6 +3,9 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Modal,
+  Share,
+  Linking,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,10 +25,14 @@ import { Colors, Radii } from '../../theme/tokens';
 type Props = NativeStackScreenProps<RootStackParamList, 'RequestToBook'>;
 
 export function RequestToBookScreen({ navigation, route }: Props) {
-  const { listings, filters, getHostById, createBooking } = useApp();
-  const listing = listings.find((l) => l.id === route.params.listingId) ?? listings[0];
+  const { listings, filters, getHostById, createBooking, setFilters, formatPrice } = useApp();
+  const listing = listings.find((l) => l.id === route.params.listingId);
   const host = listing ? (listing.host ?? getHostById(listing.hostId)) : null;
   const [message, setMessage] = useState('');
+  const [breakdown, setBreakdown] = useState(false);
+  const [guestEditor, setGuestEditor] = useState(false);
+  const [adults, setAdults] = useState(filters.adults);
+  const [children, setChildren] = useState(filters.children);
   const [submitting, setSubmitting] = useState(false);
 
   if (!listing || !host) {
@@ -87,6 +94,11 @@ export function RequestToBookScreen({ navigation, route }: Props) {
 
           <View style={styles.sectionBand} />
 
+          <Pressable style={{ paddingHorizontal: 20, paddingBottom: 12 }} onPress={() => {
+            void Share.share({ message: listing.title + ' · ' + listing.location + '\n' + filters.dateLabel +
+              ' · ' + guests + ' guests\nTotal: ' + formatPrice(totalUsd, listing.country, true) +
+              '\nPer guest: ' + formatPrice(totalUsd / guests, listing.country, true) }).catch(() => {});
+          }}><Text style={styles.editLink}>Share trip summary</Text></Pressable>
           {/* Your trip */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Your trip</Text>
@@ -95,7 +107,7 @@ export function RequestToBookScreen({ navigation, route }: Props) {
                 <Text style={styles.rowHeading}>Dates</Text>
                 <Text style={styles.rowSub}>{filters.dateLabel}</Text>
               </View>
-              <Pressable onPress={() => navigation.navigate('BookingCalendarModal', { listingId: listing.id })}>
+              <Pressable hitSlop={12} onPress={() => navigation.navigate('BookingCalendarModal', { listingId: listing.id })}>
                 <Text style={styles.editLink}>Edit</Text>
               </Pressable>
             </View>
@@ -106,7 +118,7 @@ export function RequestToBookScreen({ navigation, route }: Props) {
                   {guests} guest{guests > 1 ? 's' : ''}
                 </Text>
               </View>
-              <Pressable onPress={() => navigation.navigate('SearchModal', { initialStep: 'who' })}>
+              <Pressable hitSlop={12} onPress={() => { setAdults(filters.adults); setChildren(filters.children); setGuestEditor(true); }}>
                 <Text style={styles.editLink}>Edit</Text>
               </Pressable>
             </View>
@@ -119,13 +131,24 @@ export function RequestToBookScreen({ navigation, route }: Props) {
             <Text style={styles.sectionTitle}>Your total</Text>
             <View style={styles.priceRow}>
               <Text style={styles.priceLabel}>{filters.nights} nights</Text>
-              <Text style={styles.priceVal}>${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}</Text>
+              <Text style={styles.priceVal}>{formatPrice(totalUsd, listing.country, true)}</Text>
             </View>
             <View style={styles.priceRow}>
-              <Text style={styles.totalBold}>Total (USD)</Text>
-              <Text style={styles.totalBold}>${totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}</Text>
+              <Text style={styles.totalBold}>Total</Text>
+              <Text style={styles.totalBold}>{formatPrice(totalUsd, listing.country, true)}</Text>
             </View>
-            <Text style={[styles.editLink, { marginTop: 10 }]}>Price breakdown</Text>
+            <Text style={styles.rowSub}>Approx. per guest · {formatPrice(totalUsd / guests, listing.country, true)}</Text>
+            <Pressable hitSlop={8} onPress={() => setBreakdown(value => !value)}>
+              <Text style={[styles.editLink, { marginTop: 10 }]}>{breakdown ? 'Hide price breakdown' : 'Price breakdown'}</Text>
+            </Pressable>
+            {breakdown && <View>
+              <Text style={styles.rowSub}>Nightly rate × {filters.nights} · {formatPrice(listing.pricePerNight * filters.nights, listing.country, true)}</Text>
+              <Text style={styles.rowSub}>Cleaning fee · {formatPrice(listing.cleaningFee, listing.country, true)}</Text>
+              <Text style={styles.rowSub}>Service fee · {formatPrice(listing.serviceFee, listing.country, true)}</Text>
+              <Pressable onPress={() => { void Linking.openURL('https://www.exchangerate-api.com').catch(() => {}); }}>
+                <Text style={styles.rowSub}>Rates by ExchangeRate-API</Text>
+              </Pressable>
+            </View>}
           </View>
 
           <View style={styles.sectionBand} />
@@ -219,11 +242,42 @@ export function RequestToBookScreen({ navigation, route }: Props) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <Modal visible={guestEditor} transparent animationType="fade" onRequestClose={() => setGuestEditor(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.guestSheet}>
+            <Text style={styles.sectionTitle}>Edit guests</Text>
+            {([['Adults', adults, setAdults], ['Children', children, setChildren]] as const).map(([label, count, update]) => (
+              <View key={label} style={styles.tripRow}>
+                <Text style={styles.rowHeading}>{label}</Text>
+                <View style={styles.guestControls}>
+                  <Pressable style={styles.stepBtn} onPress={() => update(Math.max(label === 'Adults' ? 1 : 0, count - 1))}>
+                    <Text style={styles.rowHeading}>−</Text>
+                  </Pressable>
+                  <Text>{count}</Text>
+                  <Pressable style={styles.stepBtn} onPress={() => {
+                    if (adults + children < listing.maxGuests) update(count + 1);
+                  }}><Text style={styles.rowHeading}>+</Text></Pressable>
+                </View>
+              </View>
+            ))}
+            <Pressable style={[styles.ctaBtn, { marginTop: 20 }]} onPress={() => {
+              setFilters({ adults, children }); setGuestEditor(false);
+            }}><Text style={styles.ctaText}>Save guests</Text></Pressable>
+            <Pressable onPress={() => setGuestEditor(false)} style={{ alignItems: 'center', padding: 12 }}>
+              <Text style={styles.editLink}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  guestSheet: { backgroundColor: Colors.background, padding: 24, paddingBottom: 32, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  guestControls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepBtn: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
   safe: { flex: 1, backgroundColor: Colors.background },
   header: {
     flexDirection: 'row',

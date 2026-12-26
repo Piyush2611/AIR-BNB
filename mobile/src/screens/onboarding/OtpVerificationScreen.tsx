@@ -19,11 +19,24 @@ export function OtpVerificationScreen({ navigation, route }: Props) {
 
   const isComplete = code.length === 6;
 
-  const handleContinue = () => {
-    if (!isComplete) return;
-    updateUser({ verified: true });
-    api.verifyOtp(phoneNumber, code).catch(() => {});
-    navigation.navigate('NotificationPermission');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const handleContinue = async () => {
+    if (!isComplete || submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await api.verifyOtp(phoneNumber, code);
+      if (!result.verified) { setError('Could not confirm your number. Please try again.'); return; }
+      updateUser({ verified: true });
+      const listingId = route.params.listingId;
+      if (listingId) {
+        navigation.reset({ index: 2, routes: [
+          { name: 'MainTabs' }, { name: 'ListingDetail', params: { listingId } },
+          { name: 'RequestToBook', params: { listingId } },
+        ] });
+      } else navigation.navigate('NotificationPermission');
+    } catch { setError('Could not confirm your number. Please try again.'); }
+    finally { setSubmitting(false); }
   };
 
   return (
@@ -69,14 +82,15 @@ export function OtpVerificationScreen({ navigation, route }: Props) {
           </Pressable>
         </View>
 
-        <Pressable onPress={() => navigation.navigate('NotificationPermission')}>
-          <Text style={[styles.linkText, { marginTop: 14 }]}>More options</Text>
+        <Pressable onPress={() => navigation.goBack()}>
+          <Text style={[styles.linkText, { marginTop: 14 }]}>Change phone number</Text>
         </Pressable>
 
+        {error ? <Text style={styles.hint}>{error}</Text> : null}
         <PrimaryButton
           label="Continue"
           onPress={handleContinue}
-          variant={isComplete ? 'brand' : 'disabled'}
+          variant={isComplete && !submitting ? 'brand' : 'disabled'}
           style={{ marginTop: 28 }}
         />
       </View>
