@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id        String    @id
+  label     String
+  icon      String
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  listings  Listing[]
+}
+
+model Region {
+  id        String @id
+  label     String
+  query     String
+  subtitle  String
+  imageUrl  String
+  sortOrder Int    @default(0)
+}
+
+model Host {
+  id            String    @id @default(uuid())
+  name          String
+  fullName      String
+  avatar        String
+  isSuperhost   Boolean   @default(false)
+  joinedYear    Int
+  yearsHosting  Int
+  reviewCount   Int       @default(0)
+  rating        Float     @default(5.0)
+  livesIn       String
+  bio           String
+  confirmedInfo String[]
+  responseNote  String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  listings      Listing[]
+  reviews       Review[]
+}
+
+model User {
+  id                    String         @id @default(uuid())
+  name                  String
+  countryCode           String
+  phoneNumber           String         @unique
+  email                 String         @unique
+  avatar                String
+  notificationsEnabled  Boolean        @default(false)
+  marketingDealsEnabled Boolean        @default(false)
+  verified              Boolean        @default(false)
+  role                  String         @default("guest")
+  unreadNotifications   Int            @default(0)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  wishlists             WishlistItem[]
+}
+
+model Listing {
+  id                   String         @id @default(uuid())
+  title                String
+  subtitle             String
+  location             String
+  country              String
+  categoryId           String
+  category             Category       @relation(fields: [categoryId], references: [id])
+  placeType            String         @default("entire_home")
+  hostId               String
+  host                 Host           @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  hostTypeLabel        String         @default("Individual Host")
+  isActive             Boolean        @default(true)
+  isGuestFavourite     Boolean        @default(false)
+  isRareFind           Boolean        @default(false)
+  rating               Float          @default(5.0)
+  reviewCount          Int            @default(0)
+  pricePerNight        Float
+  cleaningFee          Float          @default(0)
+  serviceFee           Float          @default(0)
+  nightsDefault        Int            @default(5)
+  dateRangeLabel       String         @default("6–11 Apr")
+  maxGuests            Int            @default(2)
+  bedrooms             Int            @default(1)
+  beds                 Int            @default(1)
+  bathrooms            Int            @default(1)
+  images               String[]
+  latitude             Float          @default(0)
+  longitude            Float          @default(0)
+  mapX                 Float          @default(50)
+  mapY                 Float          @default(50)
+  aboutSpace           String
+  otherThingsToNote    String         @default("")
+  translatedBanner     Boolean        @default(false)
+  highlights           Json
+  sleepingArrangements Json
+  amenities            Json
+  cancellationPolicy   String
+  houseRules           Json
+  ratingBreakdown      Json
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  reviews              Review[]
+  bookings             Booking[]
+  wishlists            WishlistItem[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@index([hostId])
+}
+
+model Review {
+  id               String   @id @default(uuid())
+  listingId        String
+  listing          Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  hostId           String
+  host             Host     @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  reviewerName     String
+  reviewerLocation String
+  reviewerAvatar   String
+  rating           Int
+  dateLabel        String
+  stayType         String
+  comment          String
+  translatedFrom   String?
+  createdAt        DateTime @default(now())
+
+  @@index([listingId])
+  @@index([hostId])
+}
+
+model Booking {
+  id                 String   @id @default(uuid())
+  confirmationCode   String   @unique
+  listingId          String
+  listing            Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingTitle       String
+  listingSubtitle    String
+  listingImage       String
+  hostId             String
+  hostName           String
+  hostAvatar         String
+  hostBio            String
+  checkInLabel       String
+  checkInTime        String   @default("16:00")
+  checkOutLabel      String
+  checkOutTime       String   @default("11:00")
+  dateRangeLabel     String
+  nights             Int
+  guests             Int
+  pricePerNight      Float
+  subtotal           Float
+  cleaningFee        Float    @default(0)
+  serviceFee         Float    @default(0)
+  totalUsd           Float
+  paymentMethodLabel String   @default("•••• 8941")
+  status             String   @default("pending_host_approval")
+  cancellationPolicy String
+  messageToHost      String?
+  houseRules         Json
+  guestAvatars       String[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([status])
+  @@index([listingId])
+}
+
+model WishlistItem {
+  userId    String
+  listingId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, listingId])
+}
+
+model MessageThread {
+  id             String    @id @default(uuid())
+  listingId      String
+  listingTitle   String
+  listingImage   String
+  hostName       String
+  hostAvatar     String
+  statusLabel    String
+  dateRangeLabel String
+  unread         Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  messages       Message[]
+}
+
+model Message {
+  id        String        @id @default(uuid())
+  threadId  String
+  thread    MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender    String
+  text      String
+  timestamp String
+  createdAt DateTime      @default(now())
+
+  @@index([threadId])
+}

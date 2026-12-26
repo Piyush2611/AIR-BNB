@@ -1,0 +1,28 @@
+{
+  "name": "air-bnb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Airbnb clone monorepo (React Native + NestJS + PostgreSQL + Redis + Next.js Admin Panel)",
+  "scripts": {
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "backend:install": "npm --prefix backend install",
+    "backend:dev": "npm --prefix backend run start:dev",
+    "backend:build": "npm --prefix backend run build",
+    "backend:db:push": "npm --prefix backend run prisma:push",
+    "backend:db:seed": "npm --prefix backend run prisma:seed",
+    "admin:install": "npm --prefix frontend install",
+    "admin:dev": "npm --prefix frontend run dev",
+    "admin:build": "npm --prefix frontend run build",
+    "mobile:install": "npm --prefix mobile install",
+    "mobile:start": "npm --prefix mobile start",
+    "mobile:typecheck": "npm --prefix mobile run typecheck"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Piyush2611/AIR-BNB.git"
+  },
+  "keywords": ["airbnb", "react-native", "expo", "nestjs", "nextjs", "postgresql", "prisma", "redis"],
+  "author": "",
+  "license": "ISC"
+}
